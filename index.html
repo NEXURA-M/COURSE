@@ -234,10 +234,16 @@ img{max-width:100%}
 .course-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
 .course-icon{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:25px;
   background:var(--c-soft);border:1px solid var(--c-line);flex:0 0 auto}
+.course-tags{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 .course-tag{font-size:8.5px;letter-spacing:1.5px;font-weight:800;color:var(--muted);
   text-transform:uppercase;text-align:right;padding-top:4px}
+.course-tag.pass{color:#b45309;background:#fff7ed;border:1px solid #ffe0b2;padding:3px 7px;border-radius:999px;letter-spacing:1.2px}
+.course-tag.assigned{color:#0e8a62;background:#ecfdf5;border:1px solid #c7f2df;padding:3px 7px;border-radius:999px;letter-spacing:1.2px}
 .course h3{font-size:19px;letter-spacing:-.5px;line-height:1.2;margin-bottom:7px}
 .course p{font-size:12px;line-height:1.6;color:var(--muted);min-height:38px}
+.price-row{display:flex;align-items:center;gap:9px;margin-top:10px}
+.price-was{font-size:11.5px;font-weight:800;color:var(--muted);text-decoration:line-through;text-decoration-color:var(--danger);text-decoration-thickness:1.5px}
+.price-now{font-size:15px;font-weight:800;color:var(--ok);font-family:'JetBrains Mono',monospace}
 .stars{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:15px;color:var(--gold);
   letter-spacing:2px}
 .stars span{font-size:9.5px;letter-spacing:1px;color:var(--muted);font-weight:800}
@@ -273,6 +279,10 @@ img{max-width:100%}
 .course.featured h3{font-size:clamp(22px,2.3vw,27px);color:#fff;letter-spacing:-.8px}
 .course.featured p{color:#aeb3cf;font-size:12.5px;min-height:auto}
 .course.featured .course-tag{color:#b7a8ff}
+.course.featured .course-tag.pass{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);color:#ffd9a8}
+.course.featured .course-tag.assigned{background:rgba(14,171,122,.18);border-color:rgba(14,171,122,.35);color:#7ef0c0}
+.course.featured .price-was{color:#8b93b8}
+.course.featured .price-now{color:#7ef0c0}
 .course.featured .course-state{color:#c7c9e0}
 .course.featured .course-arrow{background:rgba(255,255,255,.1);color:#fff}
 .course.featured:hover .course-arrow{background:var(--c);transform:rotate(-45deg)}
@@ -555,12 +565,38 @@ img{max-width:100%}
 <script>
 /* =====================================================================
    SIMPLILEARN — Created by Devil Developers
+
+   ── data.json FORMAT (new) ────────────────────────────────────────────
+   {
+     "MUHAMMAD TAQI": { "status": "VERIFIED", "course": "ai-automation" },
+     "ALI KHAN":       { "status": "VERIFIED", "course": "python" },
+     "USER123":        "VERIFIED",            // legacy — free choice
+     "TEST456":        "PENDING"
+   }
+
+   • "course" can be a course id, a comma list ("python,web"), or a
+     number (1-based position in the COURSES list).
+   • If "course" is omitted (legacy "VERIFIED"), the learner may unlock
+     any one course (old behaviour).
+   • If a course is assigned, the learner can ONLY do that course.
+
+   ── AI AUTOMATION PASSWORD ───────────────────────────────────────────
+   Password for the AI Automation course is:
+        TAQI2024        (stored here as base64: VEFRSTIwMjQ=)
+   Additionally, the base64 of the learner's ID also works, e.g.
+        MUHAMMAD TAQI → TVVIQU1NQUQgVEFRSQ==
+   Change the password by editing the passwordB64 value below.
    ===================================================================== */
 
 /* ---------- config ---------- */
 const LOGO = 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS4rV2QL0PdHVm8PZAQbPKvure_YQSl_Et2oKeJMK8U5g&s=10';
 const DB_URL = 'https://raw.githubusercontent.com/NEXURA-M/SIMPLILEARN/refs/heads/main/data.json';
-const FALLBACK_DB = { "USER123": "VERIFIED", "TEST456": "PENDING", "TAQI@1122": "PENDING" };
+const FALLBACK_DB = {
+  "USER123": "VERIFIED",
+  "TEST456": "PENDING",
+  "TAQI@1122": "PENDING",
+  "MUHAMMAD TAQI": { "status": "VERIFIED", "course": "ai-automation" }
+};
 
 /* ---------- courses ---------- */
 const COURSES = [
@@ -574,6 +610,31 @@ const COURSES = [
     desc:'Build and launch AI-powered products without writing a single line of code.',
     lessons:[
       { vid:'mm3nuRgXsy8', title:'AI Development — Full Course by Muhammad Taqi' }
+    ]
+  },
+  {
+    id:'ai-automation',
+    title:'AI Automation',
+    icon:'⚡',
+    color:'#f59e0b',
+    tag:'AI AUTOMATION · PREMIUM',
+    desc:'No-code AI automation — build powerful automation systems without writing a single line of code.',
+    price:{ was:25000, now:7000 },
+    passwordB64:'VEFRSTIwMjQ=', // "TAQI2024"  (base64)
+    passwordFromUsername:true,   // also accept base64(learner ID)
+    lessons:[
+      { vid:'orTONwA-PuI', title:'No-Code AI Automation — Full Course' }
+    ]
+  },
+  {
+    id:'nocode',
+    title:'No Code Development',
+    icon:'🧩',
+    color:'#10b981',
+    tag:'NO CODE DEVELOPMENT',
+    desc:'Build complete apps and digital products without writing a single line of code.',
+    lessons:[
+      { vid:'obcjXngbPI0', title:'No Code Development — Full Course' }
     ]
   },
   {
@@ -700,7 +761,8 @@ const LS = {
 
 /* ---------- state ---------- */
 const App = {
-  db:null, session:null, unlock:null, courseId:null, lessonIndex:0,
+  db:null, session:null, unlock:null, assignedCourses:[],
+  courseId:null, lessonIndex:0,
   progress:[], player:null, playerReady:false, wantPlay:false,
   ytFailed:false, finishing:false
 };
@@ -719,11 +781,59 @@ async function loadDB(){
   }
   return App.db;
 }
-function lookupStatus(db, id){
-  if (!id) return 'UNKNOWN';
-  if (db[id]) return String(db[id]).toUpperCase();
-  const key = Object.keys(db).find(k => k.toUpperCase() === id.toUpperCase());
-  return key ? String(db[key]).toUpperCase() : 'UNKNOWN';
+
+/* Parse one data.json entry into { status, courses:[raw] } */
+function parseEntry(entry){
+  if (entry == null) return { status:'UNKNOWN', courses:[] };
+  if (typeof entry === 'string'){
+    const parts = entry.split(':');
+    const status = (parts[0] || 'UNKNOWN').trim().toUpperCase();
+    const courses = parts.slice(1).join(':')
+      .split(',').map(s => s.trim()).filter(Boolean);
+    return { status, courses };
+  }
+  if (typeof entry === 'object'){
+    const status = String(entry.status ?? entry.STATUS ?? 'UNKNOWN').trim().toUpperCase();
+    let c = entry.course ?? entry.courses ?? entry.COURSE ?? entry.COURSES ?? entry.courseId ?? entry.COURSE_ID;
+    if (c == null) c = [];
+    if (typeof c === 'string') c = c.split(',').map(s => s.trim()).filter(Boolean);
+    if (!Array.isArray(c)) c = [c];
+    return { status, courses: c.map(x => String(x).trim()).filter(Boolean) };
+  }
+  return { status:'UNKNOWN', courses:[] };
+}
+
+/* Resolve raw course identifiers → canonical course ids.
+   Accepts: course id ("python"), title, or 1-based number (1 = first course). */
+function resolveCourseIds(list){
+  const ids = [];
+  for (const raw of (list || [])){
+    const s = String(raw).trim();
+    if (!s) continue;
+    if (/^\d+$/.test(s)){
+      const idx = Number(s) - 1;
+      if (COURSES[idx]) ids.push(COURSES[idx].id);
+      continue;
+    }
+    const exact = getCourse(s);
+    if (exact){ ids.push(exact.id); continue; }
+    const ci = COURSES.find(c => c.id.toLowerCase() === s.toLowerCase());
+    if (ci){ ids.push(ci.id); continue; }
+    const t = COURSES.find(c => c.title.toLowerCase() === s.toLowerCase());
+    if (t) ids.push(t.id);
+  }
+  return Array.from(new Set(ids));
+}
+
+/* Find a learner in data.json (case-insensitive) → { status, key, courses } */
+function lookupUser(db, id){
+  if (!id) return { status:'UNKNOWN', key:null, courses:[] };
+  const keys = Object.keys(db || {});
+  let key = keys.find(k => k === id);
+  if (!key) key = keys.find(k => k.toUpperCase() === id.toUpperCase());
+  if (!key) return { status:'UNKNOWN', key:null, courses:[] };
+  const parsed = parseEntry(db[key]);
+  return { status: parsed.status, key, courses: resolveCourseIds(parsed.courses) };
 }
 
 /* ---------- user data ---------- */
@@ -731,6 +841,12 @@ function loadUserData(){
   if (!App.session) return;
   const u = LS.get(K.unlock(App.session.id), null);
   App.unlock = (u && getCourse(u.courseId)) ? u : null;
+  /* If a course is assigned and the stored unlock is not in the assignment → clear it */
+  if (App.unlock && App.assignedCourses && App.assignedCourses.length > 0 &&
+      !App.assignedCourses.includes(App.unlock.courseId)){
+    App.unlock = null;
+    LS.del(K.unlock(App.session.id));
+  }
 }
 function progressFor(courseId){
   if (!App.session) return [];
@@ -743,10 +859,11 @@ function saveProgress(){
   if (!App.session || !App.courseId) return;
   LS.set(K.progress(App.session.id, App.courseId), App.progress);
 }
+
+/* Certificate name = the ID exactly as it appears in data.json */
 function defaultName(id){
-  const cleaned = String(id || '').replace(/[^A-Za-z ]/g, ' ').trim().replace(/\s+/g, ' ');
-  if (!cleaned) return 'Learner';
-  return cleaned.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+  const s = String(id || '').trim().replace(/\s+/g, ' ');
+  return s || 'Learner';
 }
 function displayName(){
   return (App.unlock && App.unlock.name) ? App.unlock.name : defaultName(App.session && App.session.id);
@@ -755,7 +872,7 @@ function displayName(){
 /* ---------- topbar ---------- */
 function setTopActions(html){ $('#topActions').innerHTML = html; }
 
-/* ---------- hash / base64 ---------- */
+/* ---------- base64 helpers ---------- */
 function b64enc(obj){
   const bytes = new TextEncoder().encode(JSON.stringify(obj));
   let bin = '';
@@ -767,6 +884,30 @@ function b64dec(str){
   const bin = atob(s);
   const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
   return JSON.parse(new TextDecoder().decode(bytes));
+}
+function b64encStr(str){
+  const bytes = new TextEncoder().encode(String(str));
+  let bin = '';
+  bytes.forEach(b => bin += String.fromCharCode(b));
+  return btoa(bin);
+}
+
+/* ---------- course password ---------- */
+function checkCoursePassword(course, input){
+  const val = String(input == null ? '' : input).trim();
+  if (!val) return false;
+  /* static password (stored as base64) */
+  if (course.passwordB64){
+    try { if (val === atob(course.passwordB64)) return true; } catch(e){}
+  }
+  /* password = base64 of the learner's ID */
+  if (course.passwordFromUsername){
+    try {
+      const u = (App.session && App.session.id) ? App.session.id : '';
+      if (u && val === b64encStr(u)) return true;
+    } catch(e){}
+  }
+  return false;
 }
 
 /* ---------- toast ---------- */
@@ -819,7 +960,7 @@ function renderLogin(){
           <p class="art-sub">Unlock a world-class course, track every lesson, and earn a modern verified certificate issued by SIMPLILEARN.</p>
           <div class="art-features">
             <div class="art-feature"><i>✓</i><span>ID-verified access — only approved learners get in</span></div>
-            <div class="art-feature"><i>✓</i><span>Unlock one full course permanently per ID</span></div>
+            <div class="art-feature"><i>✓</i><span>Your ID is linked to a specific course by the administrator</span></div>
             <div class="art-feature"><i>✓</i><span>Auto-tracked progress and a shareable certificate</span></div>
           </div>
         </div>
@@ -839,7 +980,7 @@ function renderLogin(){
             <span>LEARNER ID</span>
             <div class="input-wrap">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M15 10h3M15 14h3M6 16c.8-1.3 1.8-2 3-2s2.2.7 3 2"/></svg>
-              <input id="idInput" placeholder="e.g. USER123" autocomplete="off" spellcheck="false" maxlength="32" aria-label="Learner ID">
+              <input id="idInput" placeholder="e.g. MUHAMMAD TAQI" autocomplete="off" spellcheck="false" maxlength="32" aria-label="Learner ID">
             </div>
           </label>
           <button class="btn btn-primary btn-block" id="verifyBtn" type="submit">Verify &amp; Continue →</button>
@@ -881,19 +1022,20 @@ async function verifyId(id){
 
   const db = await loadDB();
   await sleep(650);
-  const status = lookupStatus(db, id);
+  const found = lookupUser(db, id);
 
   btn.disabled = false;
   btn.textContent = 'Verify & Continue →';
 
-  if (status === 'VERIFIED'){
-    App.session = { id };
+  if (found.status === 'VERIFIED'){
+    App.session = { id: found.key || id };
+    App.assignedCourses = found.courses || [];
     LS.set(K.session, App.session);
     loadUserData();
     toast('ID verified — welcome to SIMPLILEARN', 'ok');
     renderDashboard();
   } else {
-    renderDenied(id, status);
+    renderDenied(id, found.status);
   }
 }
 
@@ -945,6 +1087,9 @@ function renderDashboard(){
   const unlockedPct = unlockedTotal ? Math.round(unlockedDone / unlockedTotal * 100) : 0;
   const completed = !!unlockedCourse && unlockedDone === unlockedTotal;
 
+  const assigned = App.assignedCourses || [];
+  const assignedCourse = assigned.length === 1 ? getCourse(assigned[0]) : null;
+
   const featured = COURSES.find(c => c.featured);
   const rest = COURSES.filter(c => !c.featured);
 
@@ -986,14 +1131,16 @@ function renderDashboard(){
         <span class="continue-icon empty">🔓</span>
         <div>
           <b>No course unlocked yet</b>
-          <small>Pick a course below. You can unlock one course per verified ID.</small>
+          <small>${assignedCourse
+            ? `Your ID is assigned to “${esc(assignedCourse.title)}”. Unlock it below.`
+            : 'Pick a course below. You can unlock one course per verified ID.'}</small>
         </div>
       </div>
     </div>`}
 
     <div class="section-head">
       <div><span class="eyebrow">CURRICULUM</span><h2>All courses</h2></div>
-      <span class="section-note">One course per verified ID</span>
+      <span class="section-note">${assigned.length > 0 ? 'Course assigned to your ID' : 'One course per verified ID'}</span>
     </div>
 
     <div class="courses">
@@ -1014,8 +1161,10 @@ function renderDashboard(){
 }
 
 function courseCard(c){
+  const assigned = App.assignedCourses || [];
+  const notAssigned = assigned.length > 0 && !assigned.includes(c.id);
   const isUnlocked = !!(App.unlock && App.unlock.courseId === c.id);
-  const isLocked = !!(App.unlock && !isUnlocked);
+  const isLocked = notAssigned || !!(App.unlock && !isUnlocked);
   const prog = isUnlocked ? progressFor(c.id) : [];
   const total = c.lessons.length;
   const done = prog.length;
@@ -1024,8 +1173,11 @@ function courseCard(c){
 
   let state = 'Unlock course';
   let stateClass = '';
-  if (isLocked){ state = 'Locked · one course per ID'; stateClass = 'locked'; }
+  if (notAssigned){ state = 'Not assigned to your ID'; stateClass = 'locked'; }
+  else if (App.unlock && !isUnlocked){ state = 'Locked · one course per ID'; stateClass = 'locked'; }
   else if (isUnlocked){ state = complete ? 'Certificate ready' : 'Continue learning'; stateClass = 'unlocked'; }
+
+  const showAssigned = assigned.length > 0 && assigned.includes(c.id) && !isUnlocked;
 
   return `
   <article class="course ${c.featured ? 'featured' : ''} ${isLocked ? 'is-locked' : ''}"
@@ -1034,10 +1186,15 @@ function courseCard(c){
     <div class="course-main">
       <div class="course-top">
         <span class="course-icon">${c.icon}</span>
-        <span class="course-tag">${c.tag || 'COURSE'}</span>
+        <div class="course-tags">
+          <span class="course-tag">${c.tag || 'COURSE'}</span>
+          ${c.passwordB64 ? '<span class="course-tag pass">🔐 PASSWORD</span>' : ''}
+          ${showAssigned ? '<span class="course-tag assigned">★ ASSIGNED</span>' : ''}
+        </div>
       </div>
       <h3>${esc(c.title)}</h3>
       <p>${esc(c.desc)}</p>
+      ${c.price ? `<div class="price-row"><span class="price-was">₹${Number(c.price.was).toLocaleString('en-IN')}</span><span class="price-now">₹${Number(c.price.now).toLocaleString('en-IN')}</span></div>` : ''}
       ${c.featured ? `<div class="stars">★★★★★ <span>5.0 · Beginner friendly</span></div>` : ''}
       ${isUnlocked ? `<div class="card-progress"><div class="card-track"><i style="width:${pct}%"></i></div><span>${done}/${total}</span></div>` : ''}
       <div class="course-foot">
@@ -1060,6 +1217,13 @@ function bindCourseCards(){
     card.addEventListener('click', () => {
       const c = getCourse(card.dataset.course);
       if (!c) return;
+
+      const assigned = App.assignedCourses || [];
+      if (assigned.length > 0 && !assigned.includes(c.id)){
+        toast('This course is not assigned to your ID.', 'warn');
+        return;
+      }
+
       if (App.unlock){
         if (App.unlock.courseId === c.id) openPlayer(c);
         else toast('One course per ID. You have already unlocked “' + getCourse(App.unlock.courseId).title + '”.', 'warn');
@@ -1073,6 +1237,8 @@ function bindCourseCards(){
 /* ---------- unlock modal ---------- */
 function openUnlockModal(c){
   const name = defaultName(App.session.id);
+  const needsPass = !!c.passwordB64 || !!c.passwordFromUsername;
+
   $('#modal').innerHTML = `
   <div class="modal">
     <button class="modal-x" id="modalX" aria-label="Close">✕</button>
@@ -1088,7 +1254,15 @@ function openUnlockModal(c){
       <span>${c.lessons.length} lessons</span>
       <span>Certificate on completion</span>
       <span>Lifetime access</span>
+      ${c.price ? `<span>₹${Number(c.price.now).toLocaleString('en-IN')} only</span>` : ''}
     </div>
+    ${needsPass ? `
+    <label class="field">
+      <span>ACCESS PASSWORD</span>
+      <input id="coursePass" type="password" placeholder="Enter course password" autocomplete="off" spellcheck="false" maxlength="64">
+    </label>
+    <p class="modal-warn">🔐 This is a premium password-protected course. Enter the access password provided by your administrator.</p>
+    ` : ''}
     <label class="field">
       <span>NAME ON CERTIFICATE</span>
       <input id="certName" value="${esc(name)}" maxlength="40" autocomplete="off" spellcheck="false">
@@ -1103,9 +1277,18 @@ function openUnlockModal(c){
   $('#modalX').onclick = close;
   $('#cancelUnlock').onclick = close;
   $('#modal').onclick = e => { if (e.target === $('#modal')) close(); };
-  $('#certName').focus();
+  (needsPass ? $('#coursePass') : $('#certName')).focus();
 
   $('#confirmUnlock').onclick = () => {
+    if (needsPass){
+      const passInput = $('#coursePass');
+      if (!checkCoursePassword(c, passInput.value)){
+        passInput.style.borderColor = 'var(--danger)';
+        passInput.focus();
+        toast('Incorrect course password', 'err');
+        return;
+      }
+    }
     const nameInput = $('#certName');
     const nameVal = nameInput.value.trim().replace(/\s+/g, ' ');
     if (nameVal.length < 2){
@@ -1701,6 +1884,7 @@ function logout(){
   LS.del(K.session);
   App.session = null;
   App.unlock = null;
+  App.assignedCourses = [];
   App.courseId = null;
   destroyPlayer();
   history.replaceState(null, '', location.pathname + location.search);
@@ -1729,11 +1913,19 @@ window.addEventListener('hashchange', () => {
   }
 });
 
-(function init(){
+(async function init(){
   if (handleVerifyHash()) return;
   const s = LS.get(K.session, null);
   if (s && s.id){
     App.session = s;
+    await loadDB();
+    const found = lookupUser(App.db, s.id);
+    App.assignedCourses = found.courses || [];
+    /* Use the canonical key from data.json so the certificate shows the exact name */
+    if (found.key && found.key !== s.id){
+      App.session.id = found.key;
+      LS.set(K.session, App.session);
+    }
     loadUserData();
     renderDashboard();
   } else {
